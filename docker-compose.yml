@@ -11,7 +11,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     # Reachable only from this machine (e.g. MySQL Workbench on the server); the backend uses the internal network.
     ports:
-      - "127.0.0.1:3306:3306"
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
     volumes:
       - db_data:/var/lib/mysql
       - ./backend/config/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -31,7 +31,7 @@ services:
     init: true
     restart: always
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${BACKEND_HOST_PORT:-3000}:3000"
     environment:
       - DB_HOST=db
       - DB_USER=cspc_user
@@ -95,7 +95,7 @@ services:
     container_name: cspc_frontend_app
     restart: always
     ports:
-      - "80:80"
+      - "${FRONTEND_HOST_PORT:-80}:80"
     depends_on:
       backend:
         condition: service_started
@@ -120,8 +120,8 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY in root .env}
       TZ: Asia/Manila
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:${SILO_API_HOST_PORT:-9000}:9000"
+      - "127.0.0.1:${SILO_CONSOLE_HOST_PORT:-9001}:9001"
     volumes:
       - silo_data:/data
       - ./storage/start.sh:/opt/cspc/start.sh:ro
