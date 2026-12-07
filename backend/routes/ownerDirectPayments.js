@@ -4,6 +4,9 @@ import rateLimit from 'express-rate-limit';
 import pool from '../config/db.js';
 import { authenticateToken } from './auth.js';
 import { paymentMode } from '../config/paymentEnvironment.js';
+import axios from 'axios';
+import { directProviderOptions } from '../config/ownerDirectPayments.js';
+import { readPaymentHistory, recordedPaymentHistory } from '../config/paymentHistory.js';
 import { sealSecret } from '../config/paymentSecrets.js';
 import { directSetupAvailable, currentDirectConnection, directPublic, createDirectPaymentService,
     newDirectRecord, validateOwnerKey, directContext, directFailure, pauseDirectConnection } from '../config/ownerDirectPayments.js';
@@ -35,6 +38,30 @@ router.get('/',async(req,res)=>{
         const [history]=await pool.query('SELECT action,created_at FROM owner_payment_events WHERE owner_id = ? ORDER BY id DESC LIMIT 10',[req.user.id]);
         res.json({success:true,direct:directPublic(row),history});
     }catch{res.status(503).json({success:false,message:'Payment settings could not be loaded.'});}
+});
+router.get('/history', async (req, res) => {
+    try {
+        const [properties] = await pool.query('SELECT id,name FROM boarding_houses WHERE owner_id = ? ORDER BY name', [req.user.id]);
+        const [bookings] = await pool.query(`SELECT b.id,b.house_id,b.paymongo_payment_id,b.upfront_amount,bh.name AS house_name,u.name AS student_name,r.room_number
+            FROM bookings b JOIN boarding_houses bh ON bh.id=b.house_id
+            LEFT JOIN users u ON u.id=b.student_id LEFT JOIN rooms r ON r.id=b.room_id
+            WHERE bh.owner_id=? AND b.payment_method='paymongo' AND b.paymongo_mode=? AND b.paymongo_payment_id IS NOT NULL`, [req.user.id, paymentMode()]);
+        const recorded = recordedPaymentHistory(bookings);
+        const connection = await currentDirectConnection(pool, req.user.id);
+        let warning = '', result = null;
+        if (connection) {
+            try { result = await readPaymentHistory({ http: axios, options: directProviderOptions(connection), bookings }); }
+            catch (error) { warning = [401,403].includes(error.response?.status)
+                ? 'PayMongo rejected merchant access. Showing previously verified system records only. Reconnect valid, eligible credentials in Online payments to refresh provider details.'
+                : 'PayMongo history is unavailable. Showing previously verified system records only.'; }
+        } else warning = 'No merchant connection in this mode. Showing previously verified system records only.';
+        const payments = result ? [...result.payments, ...recorded.filter(r => !result.payments.some(p => p.id === r.id))] : recorded;
+        res.json({ success: true, mode: paymentMode(), properties, connected: !!connection,
+            payments, complete: result?.complete ?? false, providerAvailable: !!result, warning,
+            fetchedAt: result ? new Date().toISOString() : null });
+    } catch {
+        res.status(500).json({ success: false, message: 'System payment records could not be loaded. Please try again. No records were changed.' });
+    }
 });
 router.post('/connect',async(req,res)=>{
     let db,row,committed=false;

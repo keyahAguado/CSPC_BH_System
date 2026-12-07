@@ -29,6 +29,7 @@ import OwnerEdit from '../views/owner/EditHouse.vue';
 import OwnerRooms from '../views/owner/Rooms.vue';
 import OwnerProfile from '../views/owner/Profile.vue';
 import OwnerPaymentSettings from '../views/owner/PaymentSettings.vue';
+import OwnerPaymentHistory from '../views/owner/PaymentHistory.vue';
 import OwnerViewDetails from '../views/owner/RoomDetails.vue';
 import VerifyApplicantEmail from '../views/owner/VerifyApplicantEmail.vue';
 import TrackApplication from '../views/owner/TrackApplication.vue';
@@ -58,6 +59,7 @@ const Placeholder = {
 };
 
 const routes = [
+    { path: '/owner/payment-history', name: 'OwnerPaymentHistory', component: OwnerPaymentHistory, meta: { role: 'owner', title: 'Payment history' } },
     {
         path: '/account-deactivated',
         name: 'AccountDeactivated',
@@ -454,6 +456,7 @@ router.beforeEach((to, from, next) => {
             'OwnerDocuments',
             'OwnerProfile',
             'OwnerPaymentSettings',
+            'OwnerPaymentHistory',
             'OwnerNotifications'
         ];
 
