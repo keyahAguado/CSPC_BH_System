@@ -1,3 +1,4 @@
+import { emailLayout } from './emailLayout.js';
 import axios from 'axios';
 import crypto from 'crypto';
 import { notificationForRole } from './notificationAudience.js';
@@ -11,24 +12,32 @@ export function notificationEmailContent(user, message, base) {
     url.pathname = pending ? '/track' : `/${['admin', 'owner', 'student'].includes(user.role) ? user.role : 'student'}/notifications`;
     url.search = ''; url.hash = '';
     // Applicants can check the status with just the reference number (random-format references only)
-    const reference = pending ? (String(message).match(/\bBH-\d{4}-[A-HJ-NP-Z2-9]{6}\b/) || [])[0] : undefined;
-    if (reference) url.search = new URLSearchParams({ ref: reference }).toString();
-    const referenceNote = reference ? ` You can also check the status anytime with reference number ${reference} on Track My Application, without signing in.` : '';
+    const reference = (String(message).match(/\bBH-\d{4}-[A-HJ-NP-Z2-9]{6}\b/) || [])[0];
+    if (pending && reference) url.search = new URLSearchParams({ ref: reference }).toString();
     const prefix = String(message).split(':', 1)[0].trim();
     const approval = prefix === 'CONGRATULATIONS' && /\bACCREDITED\b/i.test(message);
-    const note = pending
+    let note = pending
         ? (approval
             ? 'SASO has approved this property. Open Track My Application and verify your registered email to activate your owner account. Activation links expire after seven days; you can request a fresh link from tracking. Your approval does not expire with the link. Activation requires a property that is still approved and accredited.'
-            : 'Open Track My Application and verify your registered email to view the current status, SASO feedback, and available actions. Submitting or verifying an application does not activate an owner account.') + referenceNote
+            : 'Open Track My Application and verify your registered email to view the current status, SASO feedback, and available actions. Submitting or verifying an application does not activate an owner account.')
         : 'Sign in to view the latest information and any available actions. This email records an event; the system shows the current status.';
     const titles = { 'CHECKOUT REMINDER':'Your planned checkout needs attention', 'APPLICATION SUBMITTED': 'Application received', 'APPLICATION UNDER REVIEW': 'SASO review started', 'REVISION REQUIRED': 'Your application needs corrections', CONGRATULATIONS: 'Your property has been accredited', 'PAYMENT SETTLED': 'Your payment has been verified', 'PAYMENT RECEIVED': 'Payment received', 'RENEWAL DECISION REQUIRED':'Your renewal decision is needed','RENEWAL DECISION OPENED':'Resident renewal decision opened','WAITING FOR RENEWAL DECISION':'Reservation waiting for renewal decision','RENEWAL DECISION UPDATE':'Renewal decision update','RENEWAL DECISION RECORDED':'Departure intention recorded','RENEWAL EXTENSION REQUESTED':'Renewal extension needs approval','RENEWAL DECISION RESOLVED':'Renewal decision resolved','RENEWAL REVIEW COMPLETE':'Reservation ready for owner review','REPLACEMENT REQUEST UPDATE':'Future request update','REPLACEMENT REQUEST CLOSED':'Future request closed','RENEWAL WAIT ENDED':'Renewal waiting stage ended','REQUEST CLOSED':'Reservation request closed','FUTURE RESERVATION APPROVED':'Future room capacity reserved','REPLACEMENT APPROVAL RECORDED':'Replacement reservation approved','REQUEST EXPIRED AFTER RENEWAL REVIEW':'Reservation request expired' };
     const title = prefix === 'CONGRATULATIONS' && /\bRESTORED\b/i.test(message)
         ? 'Your property has been restored'
         : titles[prefix] || 'Your system notification';
+    if (pending && prefix === 'REVISION REQUIRED') note = 'Open Track My Application, verify your registered email, and review the SASO feedback. Correct the requested information or attachments, then resubmit when the system makes that action available.';
+    if (!pending && prefix === 'CHECKOUT REMINDER') note = user.role === 'student'
+        ? 'Open your notification to review the planned checkout date. If renewal choices are available, record whether you plan to extend or leave. Contact the owner to arrange your departure.'
+        : 'Open your notification to review the resident and planned checkout date. Record actual checkout only after the resident leaves.';
+    if (!pending && prefix === 'RENEWAL DECISION REQUIRED') note = 'Open your notification and follow the renewal link. Review the available choices and record your decision before the deadline shown in the system.';
+    const actionLabel = pending
+        ? (approval ? 'Track application & activate account' : prefix === 'REVISION REQUIRED' ? 'Review application corrections' : 'Track my application')
+        : 'View notification';
+    // Keep the event details intact; avoid repeating its all-caps title in the body.
+    const body = titles[prefix] ? message.slice(message.indexOf(':') + 1).trim() : message;
     return {
         subject: `CSPC BH Finder - ${title}`,
-        textContent: `Hello ${user.name || 'there'},\n\n${message}\n\n${note}\n\n${url.href}`,
-        htmlContent: `<html><body style="margin:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#243449"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" style="max-width:600px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px" cellspacing="0" cellpadding="0"><tr><td style="padding:26px;background:#142b4a;color:#ffffff;border-radius:16px 16px 0 0;font-weight:bold;font-size:20px">CSPC BH Finder</td></tr><tr><td style="padding:28px"><h1 style="font-size:22px;margin:0 0 20px">${title}</h1><p>Hello ${escapeEmailHtml(user.name || 'there')},</p><div style="background:#f4f7fb;border-left:4px solid #1e4a8d;padding:18px;line-height:1.7;overflow-wrap:anywhere">${escapeEmailHtml(message).replace(/\r?\n/g, '<br>')}</div><p style="font-size:14px;line-height:1.7;color:#526174">${escapeEmailHtml(note)}</p><p style="margin:26px 0"><a href="${escapeEmailHtml(url.href)}" style="display:inline-block;padding:14px 24px;background:#1e4a8d;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold">${pending ? 'Track my application' : 'View notification'}</a></p><p style="font-size:12px;color:#64748b;line-height:1.6">This is an automated system notification. Do not share verification or activation links.</p></td></tr></table></td></tr></table></body></html>`
+        ...emailLayout({ title, name: user.name, message: body, reference, nextStep: note, actionLabel, actionUrl: url.href })
     };
 }
 

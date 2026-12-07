@@ -1,7 +1,7 @@
+import { emailLayout } from './emailLayout.js';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import axios from 'axios';
-import { escapeEmailHtml } from './notificationEmail.js';
 
 export const normalizeApplicantEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 export const validApplicantEmail = email => email.length <= 255 && /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email) && !/@(my\.)?cspc\.edu\.ph$/i.test(email);
@@ -64,8 +64,7 @@ export async function sendApplicantVerification(email, token) {
     await axios.post('https://api.brevo.com/v3/smtp/email', {
         sender: { email: EMAIL_FROM_ADDRESS, name: process.env.EMAIL_FROM_NAME || 'CSPC BH Finder' },
         to: [{ email }], subject: `Verify your email — CSPC BH Finder (${sentAt()})`,
-        textContent: `Verify your email to submit or track your boarding-house application:\n\n${link.href}\n\nThis link expires in 30 minutes and can be used once. If you requested more than one link, use the newest email. If you did not request it, ignore this email.`,
-        htmlContent: `<html><body style="margin:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#243449"><table role="presentation" width="100%"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" style="max-width:600px;background:white;border:1px solid #e2e8f0;border-radius:16px" cellspacing="0" cellpadding="0"><tr><td style="padding:26px;background:#142b4a;color:white;font-size:20px;font-weight:bold;border-radius:16px 16px 0 0">CSPC BH Finder</td></tr><tr><td style="padding:28px"><h1 style="font-size:22px">Verify your applicant email</h1><p style="line-height:1.8">Confirm access to your inbox to submit or track your property application. This does not approve your property or activate an owner account.</p><p style="margin:26px 0"><a href="${escapeEmailHtml(link.href)}" style="display:inline-block;background:#1e4a8d;color:white;padding:14px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Verify my email</a></p><p style="font-size:14px;color:#526174;line-height:1.7">This link expires in 30 minutes and can be used once. If you requested more than one link, use the newest email. If you did not request it, ignore this email. Do not share this link.</p></td></tr></table></td></tr></table></body></html>`
+        ...emailLayout({ title: 'Verify your applicant email', message: 'Confirm your email address to continue your boarding-house application.', nextStep: 'Click Verify my email below, then return to the application tab to continue submitting or tracking your property. Email verification does not approve a property or activate an owner account.', actionLabel: 'Verify my email', actionUrl: link.href, footer: 'This link expires in 30 minutes and can be used once. If you requested more than one link, use the newest email. If you did not request it, ignore this email. Do not share this link.' })
     }, { headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json' }, timeout: 15000 });
 }
 
@@ -80,8 +79,7 @@ export async function sendExistingAccountNotice(email) {
     await axios.post('https://api.brevo.com/v3/smtp/email', {
         sender: { email: EMAIL_FROM_ADDRESS, name: process.env.EMAIL_FROM_NAME || 'CSPC BH Finder' },
         to: [{ email }], subject: 'You already have an account — CSPC BH Finder',
-        textContent: `Someone asked to verify this email for a boarding-house application, but this email already has a CSPC BH Finder account.\n\nSign in instead, using the method you registered with (Google or email and password):\n${login.href}\n\nTo add a property, sign in and choose "Register a property" on your owner dashboard. No verification link is needed. If you did not request this, you can ignore this email.`,
-        htmlContent: `<html><body style="margin:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#243449"><table role="presentation" width="100%"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" style="max-width:600px;background:white;border:1px solid #e2e8f0;border-radius:16px" cellspacing="0" cellpadding="0"><tr><td style="padding:26px;background:#142b4a;color:white;font-size:20px;font-weight:bold;border-radius:16px 16px 0 0">CSPC BH Finder</td></tr><tr><td style="padding:28px"><h1 style="font-size:22px">You already have an account</h1><p style="line-height:1.8">Someone asked to verify this email for a boarding-house application, but this email already has a CSPC BH Finder account. No verification link is needed — please sign in instead, using the method you registered with (Google or email and password). To add a property, choose <b>Register a property</b> on your owner dashboard.</p><p style="margin:26px 0"><a href="${escapeEmailHtml(login.href)}" style="display:inline-block;background:#1e4a8d;color:white;padding:14px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p><p style="font-size:14px;color:#526174;line-height:1.7">If you did not request this, you can ignore this email.</p></td></tr></table></td></tr></table></body></html>`
+        ...emailLayout({ title: 'You already have an account', message: 'This email address is already registered with CSPC BH Finder. No new verification link is needed.', nextStep: 'Sign in using your existing Google or email-and-password login. To add another property, choose Register a property on your owner dashboard.', actionLabel: 'Sign in', actionUrl: login.href, footer: 'If you did not request this email, you can ignore it.' })
     }, { headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json' }, timeout: 15000 });
 }
 
